@@ -15,6 +15,7 @@ Future<SaveDialogResult?> showAdaptiveSaveDialog(
   required String defaultFormat,
   String? customTitle,
   List<Widget>? extraWidgets,
+  List<String> extraFormats = const [],
 }) {
   return showDialog<SaveDialogResult>(
     context: context,
@@ -22,6 +23,7 @@ Future<SaveDialogResult?> showAdaptiveSaveDialog(
       defaultFormat: defaultFormat,
       customTitle: customTitle,
       extraWidgets: extraWidgets,
+      extraFormats: extraFormats,
     ),
   );
 }
@@ -31,10 +33,14 @@ class _AdaptiveSaveDialog extends StatefulWidget {
   final String? customTitle;
   final List<Widget>? extraWidgets;
 
+  /// Formats offered in addition to CSV, TXT and JSON, such as 'VCD'.
+  final List<String> extraFormats;
+
   const _AdaptiveSaveDialog({
     required this.defaultFormat,
     this.customTitle,
     this.extraWidgets,
+    this.extraFormats = const [],
   });
 
   @override
@@ -152,10 +158,17 @@ class _AdaptiveSaveDialogState extends State<_AdaptiveSaveDialog> {
                           focusedBorder: focusedBorder,
                           contentPadding: inputPadding,
                         ),
-                        items: const [
-                          DropdownMenuItem(value: 'CSV', child: Text('.csv')),
-                          DropdownMenuItem(value: 'TXT', child: Text('.txt')),
-                          DropdownMenuItem(value: 'JSON', child: Text('.json')),
+                        items: [
+                          const DropdownMenuItem(
+                              value: 'CSV', child: Text('.csv')),
+                          const DropdownMenuItem(
+                              value: 'TXT', child: Text('.txt')),
+                          const DropdownMenuItem(
+                              value: 'JSON', child: Text('.json')),
+                          for (final format in widget.extraFormats)
+                            DropdownMenuItem(
+                                value: format,
+                                child: Text('.${format.toLowerCase()}')),
                         ],
                         onChanged: (val) {
                           if (val != null) {

@@ -9,6 +9,7 @@ import 'package:pslab/communication/digitalChannel/digital_channel.dart';
 import 'package:pslab/communication/science_lab.dart';
 import 'package:pslab/l10n/app_localizations.dart';
 import 'package:pslab/others/logger_service.dart';
+import 'package:pslab/others/vcd_writer.dart';
 import 'package:pslab/providers/locator.dart';
 import 'package:pslab/providers/logic_analyzer_config_provider.dart';
 import 'package:pslab/theme/colors.dart';
@@ -122,6 +123,9 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
   }
 
   List<List<dynamic>> _recordedData = [];
+
+  /// The last capture, one signal per channel, for the VCD export.
+  final List<VcdSignal> _vcdSignals = [];
 
   Position? currentPosition;
 
@@ -246,6 +250,7 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
       analysisChannelNames.clear();
       analysisEdgesNames.clear();
       digitalChannels.clear();
+      _vcdSignals.clear();
 
       final int effectiveMode =
           isLabrador ? channelMode.clamp(1, 2) : channelMode;
@@ -308,6 +313,8 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
                 logicLevels: [0.0, 0.0],
               );
           singleChannelEveryEdge(chData.timestampsUs, chData.logicLevels);
+          _vcdSignals.add(VcdSignal.fromStepPlot(
+              chName, chData.timestampsUs, chData.logicLevels));
           currentChannel++;
         }
 
@@ -343,6 +350,7 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
           default:
             break;
         }
+        _collectVcdSignals();
       }
       isData = true;
       return true;
@@ -350,6 +358,33 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
       isProcessing = false;
       notifyListeners();
     }
+  }
+
+  /// Keeps the waveform of each captured PSLab channel for the VCD export.
+  void _collectVcdSignals() {
+    // A failed capture adds no plot, and its channel data is stale.
+    if (dataSets.isEmpty) return;
+    final captured = channelMode == 1 ? [digitalChannel] : digitalChannels;
+    if (dataSets.length < captured.length) return;
+    for (int i = 0;
+        i < captured.length && i < analysisChannelNames.length;
+        i++) {
+      final channel = captured[i];
+      final name = analysisChannelNames[i];
+      if (channel.mode == DigitalChannel.disabled) continue;
+      if (channel.mode == DigitalChannel.everyEdge) {
+        _vcdSignals.add(VcdSignal.fromStepPlot(
+            name, channel.getXAxis(), channel.getYAxis()));
+      } else {
+        _vcdSignals.add(vcdEventFromEdgePlot(name, channel.getXAxis()));
+      }
+    }
+  }
+
+  /// The last capture as VCD text, or null if there is nothing to export.
+  String? buildVcdText() {
+    if (_vcdSignals.isEmpty) return null;
+    return buildVcd(_vcdSignals, version: 'PSLab Logic Analyzer');
   }
 
   double getMaxY() {

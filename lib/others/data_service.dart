@@ -46,8 +46,11 @@ class DataService {
     }
   }
 
+  /// Saves [data] in [format]. If [textContent] is given, it is written
+  /// as is instead, for formats the instrument builds itself (such as VCD).
   Future<File?> saveDataFile(String instrumentName, String fileName,
-      List<List<dynamic>> data, String format) async {
+      List<List<dynamic>> data, String format,
+      {String? textContent}) async {
     try {
       if (data.length <= 1) {
         logger.w('${appLocalizations.noDataRecorded} $fileName');
@@ -69,7 +72,9 @@ class DataService {
 
       String fileContent;
       String upperFormat = format.toUpperCase();
-      if (upperFormat == 'JSON') {
+      if (textContent != null) {
+        fileContent = textContent;
+      } else if (upperFormat == 'JSON') {
         fileContent = jsonEncode(data);
       } else if (upperFormat == 'TXT') {
         final codec = csv.Csv(fieldDelimiter: '\t');

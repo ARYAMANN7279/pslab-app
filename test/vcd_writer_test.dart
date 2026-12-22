@@ -72,6 +72,15 @@ void main() {
         ['#0', '\$dumpvars', '\$end', '#3000', '1!', '#7000', '1!', '']);
   });
 
+  test('takes one event per edge from an edge plot', () {
+    // Rising edge mode draws each edge as low, high, low at the same time.
+    final signal =
+        vcdEventFromEdgePlot('LA1', [0, 4, 4, 4, 10, 10, 10, 15, 15, 15]);
+
+    expect(signal.isEvent, isTrue);
+    expect(signal.timesUs, [4, 10, 15]);
+  });
+
   test('marks wires without a value at time zero as unknown', () {
     final vcd = buildVcd([
       VcdSignal.wire('LA1', [2], [1]),

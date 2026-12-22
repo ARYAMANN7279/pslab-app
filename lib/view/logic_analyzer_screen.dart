@@ -483,11 +483,15 @@ class _LogicAnalyzerScreenState extends State<LogicAnalyzerScreen> {
                             await _provider.logData();
                             if (!context.mounted) return;
                             final data = _provider.recordedData;
+                            final vcd = _provider.buildVcdText();
                             await ExportHelper.handleSaveData(
                               context: context,
                               instrumentName:
                                   appLocalizations.logicAnalyzer.toLowerCase(),
                               data: data,
+                              extraFormats: vcd != null ? ['VCD'] : const [],
+                              textContentFor: (format) =>
+                                  format == 'VCD' ? vcd : null,
                             );
                           },
                         ),

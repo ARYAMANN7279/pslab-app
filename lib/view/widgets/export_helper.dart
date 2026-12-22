@@ -17,6 +17,8 @@ class ExportHelper {
     String? customTitle,
     List<Widget>? extraWidgets,
     Duration? recordingDuration,
+    List<String> extraFormats = const [],
+    String? Function(String format)? textContentFor,
   }) async {
     final appLocalizations = AppLocalizations.of(context)!;
     final dataService = DataService();
@@ -30,6 +32,7 @@ class ExportHelper {
       defaultFormat: defaultFormat,
       customTitle: customTitle,
       extraWidgets: extraWidgets,
+      extraFormats: extraFormats,
     );
 
     if (result != null && result.fileName.isNotEmpty) {
@@ -46,6 +49,7 @@ class ExportHelper {
         result.fileName,
         data,
         result.format,
+        textContent: textContentFor?.call(result.format),
       );
 
       if (context.mounted) {

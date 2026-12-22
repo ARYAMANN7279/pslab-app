@@ -62,6 +62,17 @@ class VcdSignal {
   }
 }
 
+/// Builds an event from an edge plot, where each detected edge is drawn as
+/// a short pulse of points sharing one time. The first point is the start
+/// of the plot at time 0 and is not an edge.
+VcdSignal vcdEventFromEdgePlot(String name, List<double> xUs) {
+  final times = <double>[];
+  for (int i = 1; i < xUs.length; i++) {
+    if (times.isEmpty || times.last != xUs[i]) times.add(xUs[i]);
+  }
+  return VcdSignal.event(name, times);
+}
+
 /// Returns the VCD text for [signals], with a 1 ns timescale.
 String buildVcd(List<VcdSignal> signals,
     {DateTime? date, String version = 'PSLab'}) {
