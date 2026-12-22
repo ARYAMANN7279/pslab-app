@@ -72,13 +72,33 @@ void main() {
         ['#0', '\$dumpvars', '\$end', '#3000', '1!', '#7000', '1!', '']);
   });
 
-  test('takes one event per edge from an edge plot', () {
-    // Rising edge mode draws each edge as low, high, low at the same time.
-    final signal =
-        vcdEventFromEdgePlot('LA1', [0, 4, 4, 4, 10, 10, 10, 15, 15, 15]);
+  test('takes one event per spike from a spike plot', () {
+    // The edge counting modes draw each edge as low, high, low at one time.
+    final signal = VcdSignal.fromSpikePlot(
+      'LA1',
+      [0, 4, 4, 4, 10, 10, 10, 15, 15, 15],
+      [0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+    );
 
     expect(signal.isEvent, isTrue);
     expect(signal.timesUs, [4, 10, 15]);
+  });
+
+  test('takes one event per dip from a falling edge plot', () {
+    // Falling edges start high and are drawn as high, low, high.
+    final signal = VcdSignal.fromSpikePlot(
+      'LA1',
+      [0, 4, 4, 4, 9, 9, 9],
+      [1, 1, 0, 1, 1, 0, 1],
+    );
+
+    expect(signal.timesUs, [4, 9]);
+  });
+
+  test('finds no events in a spike plot that stays low', () {
+    final signal = VcdSignal.fromSpikePlot('LA1', [0, 5, 9], [0, 0, 0]);
+
+    expect(signal.timesUs, isEmpty);
   });
 
   test('marks wires without a value at time zero as unknown', () {

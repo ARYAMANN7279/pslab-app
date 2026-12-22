@@ -60,17 +60,32 @@ class VcdSignal {
     }
     return VcdSignal.wire(name, keptTimes, keptValues);
   }
-}
 
-/// Builds an event from an edge plot, where each detected edge is drawn as
-/// a short pulse of points sharing one time. The first point is the start
-/// of the plot at time 0 and is not an edge.
-VcdSignal vcdEventFromEdgePlot(String name, List<double> xUs) {
-  final times = <double>[];
-  for (int i = 1; i < xUs.length; i++) {
-    if (times.isEmpty || times.last != xUs[i]) times.add(xUs[i]);
+  /// Builds an event from a spike plot, where each edge is drawn as points
+  /// with the same time that leave the base level and come back (low, high,
+  /// low for rising edges and high, low, high for falling edges).
+  ///
+  /// There is one event at each time that has points at both levels.
+  factory VcdSignal.fromSpikePlot(
+      String name, List<double> xUs, List<double> y) {
+    final times = <double>[];
+    final count = xUs.length < y.length ? xUs.length : y.length;
+    int i = 0;
+    while (i < count) {
+      bool low = false, high = false;
+      int j = i;
+      for (; j < count && xUs[j] == xUs[i]; j++) {
+        if (y[j] >= 0.5) {
+          high = true;
+        } else {
+          low = true;
+        }
+      }
+      if (low && high) times.add(xUs[i]);
+      i = j;
+    }
+    return VcdSignal.event(name, times);
   }
-  return VcdSignal.event(name, times);
 }
 
 /// Returns the VCD text for [signals], with a 1 ns timescale.

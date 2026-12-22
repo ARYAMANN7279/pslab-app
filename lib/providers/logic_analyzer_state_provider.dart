@@ -124,8 +124,9 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
 
   List<List<dynamic>> _recordedData = [];
 
-  /// The last capture, one signal per channel, for the VCD export.
-  final List<VcdSignal> _vcdSignals = [];
+  /// Whether the chart holds a Labrador capture, which draws every channel
+  /// as levels whatever the edge mode.
+  bool _labradorCapture = false;
 
   Position? currentPosition;
 
@@ -250,7 +251,7 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
       analysisChannelNames.clear();
       analysisEdgesNames.clear();
       digitalChannels.clear();
-      _vcdSignals.clear();
+      _labradorCapture = logicAnalyzer != null && isLabrador;
 
       final int effectiveMode =
           isLabrador ? channelMode.clamp(1, 2) : channelMode;
@@ -313,8 +314,6 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
                 logicLevels: [0.0, 0.0],
               );
           singleChannelEveryEdge(chData.timestampsUs, chData.logicLevels);
-          _vcdSignals.add(VcdSignal.fromStepPlot(
-              chName, chData.timestampsUs, chData.logicLevels));
           currentChannel++;
         }
 
@@ -350,7 +349,6 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
           default:
             break;
         }
-        _collectVcdSignals();
       }
       isData = true;
       return true;
@@ -360,31 +358,27 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
     }
   }
 
-  /// Keeps the waveform of each captured PSLab channel for the VCD export.
-  void _collectVcdSignals() {
-    // A failed capture adds no plot, and its channel data is stale.
-    if (dataSets.isEmpty) return;
-    final captured = channelMode == 1 ? [digitalChannel] : digitalChannels;
-    if (dataSets.length < captured.length) return;
-    for (int i = 0;
-        i < captured.length && i < analysisChannelNames.length;
-        i++) {
-      final channel = captured[i];
-      final name = analysisChannelNames[i];
-      if (channel.mode == DigitalChannel.disabled) continue;
-      if (channel.mode == DigitalChannel.everyEdge) {
-        _vcdSignals.add(VcdSignal.fromStepPlot(
-            name, channel.getXAxis(), channel.getYAxis()));
-      } else {
-        _vcdSignals.add(vcdEventFromEdgePlot(name, channel.getXAxis()));
-      }
-    }
-  }
-
-  /// The last capture as VCD text, or null if there is nothing to export.
+  /// The capture on the chart as VCD text, or null if there is none.
+  ///
+  /// Every Edge channels become wires. The edge counting modes draw each
+  /// edge as a short spike, so those channels become events.
   String? buildVcdText() {
-    if (_vcdSignals.isEmpty) return null;
-    return buildVcd(_vcdSignals, version: 'PSLab Logic Analyzer');
+    final signals = <VcdSignal>[];
+    for (int i = 0;
+        i < dataSets.length && i < analysisChannelNames.length;
+        i++) {
+      final edge = i < analysisEdgesNames.length ? analysisEdgesNames[i] : '';
+      if (edge == 'DISABLED') continue;
+      // Channel i is drawn 2 * i higher than its logic level.
+      final x = [for (final spot in dataSets[i]) spot.x];
+      final y = [for (final spot in dataSets[i]) spot.y - 2 * i];
+      final name = analysisChannelNames[i];
+      signals.add(_labradorCapture || edge == 'EVERY EDGE'
+          ? VcdSignal.fromStepPlot(name, x, y)
+          : VcdSignal.fromSpikePlot(name, x, y));
+    }
+    if (signals.isEmpty) return null;
+    return buildVcd(signals, version: 'PSLab Logic Analyzer');
   }
 
   double getMaxY() {
