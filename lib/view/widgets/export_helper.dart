@@ -54,6 +54,9 @@ class ExportHelper {
 
       if (context.mounted) {
         if (file != null) {
+          // Logged Data lists only CSV, TXT and JSON, so offer to share
+          // files saved in an extra format right away.
+          final isExtraFormat = extraFormats.contains(result.format);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -61,6 +64,13 @@ class ExportHelper {
                 style: TextStyle(color: snackBarContentColor),
               ),
               backgroundColor: snackBarBackgroundColor,
+              action: isExtraFormat
+                  ? SnackBarAction(
+                      label: appLocalizations.share,
+                      textColor: snackBarContentColor,
+                      onPressed: () => dataService.shareFile(file.path),
+                    )
+                  : null,
             ),
           );
         } else {
