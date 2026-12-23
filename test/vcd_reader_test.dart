@@ -104,4 +104,32 @@ void main() {
     expect(back.timesUs, wire.timesUs);
     expect(back.values, wire.values);
   });
+
+  test('keeps the first four wires for playback', () {
+    const vcd = '\$timescale 1us \$end '
+        '\$var wire 1 ! D0 \$end \$var event 1 " trig \$end '
+        '\$var wire 1 # D1 \$end \$var wire 1 \$ D2 \$end '
+        '\$var wire 1 % D3 \$end \$var wire 1 & D4 \$end '
+        '\$var wire 1 * D5 \$end \$var wire 8 + bus \$end '
+        '\$enddefinitions \$end '
+        '#0 0! 1# 0\$ 1& x* #4 1! 1" 1% #9';
+
+    final channels = vcdToChannels(parseVcd(vcd));
+
+    expect(channels.sourceNames, ['D0', 'D1', 'D2', 'D3']);
+    expect(channels.skipped, ['trig', 'D4', 'D5', 'bus']);
+    expect(channels.endUs, 9);
+    expect(channels.points[0], [(0, 0), (4, 0), (4, 1), (9, 1)]);
+    expect(channels.points[1], [(0, 3), (9, 3)]);
+    expect(channels.points[2], [(0, 4), (9, 4)]);
+    expect(channels.points[3], [(4, 7), (9, 7)]);
+  });
+
+  test('refuses a file with no wire to show', () {
+    const vcd = '\$timescale 1us \$end \$var event 1 ! e \$end '
+        '\$var wire 1 " w \$end \$enddefinitions \$end #0 x" #3 1!';
+
+    expect(
+        () => vcdToChannels(parseVcd(vcd)), throwsA(isA<VcdFormatException>()));
+  });
 }

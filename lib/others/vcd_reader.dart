@@ -211,3 +211,47 @@ List<(double, double)> wireToStepPoints(VcdSignal wire, double endUs,
   if (endUs > times.last) points.add((endUs, values.last + offset));
   return points;
 }
+
+/// The channels of a VCD file that the Logic Analyzer can play back.
+class VcdChannels {
+  /// Every Edge points per channel, channel i drawn 2 * i higher.
+  final List<List<(double, double)>> points;
+
+  /// The VCD names of the wires in [points], in the same order.
+  final List<String> sourceNames;
+
+  /// Names left out: events, wires with no 0 or 1 value, wires past the
+  /// channel limit, and the variables [parseVcd] skipped.
+  final List<String> skipped;
+
+  /// End of the recording in microseconds.
+  final double endUs;
+
+  const VcdChannels(this.points, this.sourceNames, this.skipped, this.endUs);
+}
+
+/// Picks the first [maxChannels] wires of [capture] and draws them the way
+/// the chart draws Every Edge captures.
+///
+/// Throws a [VcdFormatException] if the file has no wire to show.
+VcdChannels vcdToChannels(VcdCapture capture, {int maxChannels = 4}) {
+  final points = <List<(double, double)>>[];
+  final names = <String>[];
+  final skipped = <String>[];
+  for (final signal in capture.signals) {
+    if (signal.isEvent ||
+        signal.timesUs.isEmpty ||
+        points.length >= maxChannels) {
+      skipped.add(signal.name);
+      continue;
+    }
+    points.add(
+        wireToStepPoints(signal, capture.endUs, offset: 2.0 * points.length));
+    names.add(signal.name);
+  }
+  if (points.isEmpty) {
+    throw const VcdFormatException('no one bit wire with a 0 or 1 value');
+  }
+  return VcdChannels(
+      points, names, [...skipped, ...capture.skipped], capture.endUs);
+}
