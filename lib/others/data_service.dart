@@ -6,6 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pslab/others/logger_service.dart';
+import 'package:pslab/others/vcd_reader.dart';
+import 'package:pslab/providers/logic_analyzer_state_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
 
@@ -224,13 +226,17 @@ class DataService {
           'Opening file picker. Allowed instruments count: ${allowedInstruments.length}');
       final result = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: ['csv', 'txt', 'json'],
+        allowedExtensions: ['csv', 'txt', 'json', 'vcd'],
       );
 
       if (result != null && result.path != null) {
         final file = File(result.path!);
         final fileName = result.name;
         logger.i('File selected: ${file.path}');
+
+        if (fileName.toLowerCase().endsWith('.vcd')) {
+          return await _readVcdFile(file, fileName, allowedInstruments);
+        }
 
         final data = await readDataFromFile(file);
 
@@ -280,6 +286,31 @@ class DataService {
       logger.e('${appLocalizations.csvPickingError}: $e');
     }
     return null;
+  }
+
+  /// Reads a VCD file as a Logic Analyzer log, which is the only
+  /// instrument that can show one.
+  Future<(List<List<dynamic>>, String, String)> _readVcdFile(
+      File file, String fileName, List<String> allowedInstruments) async {
+    final logicAnalyzer = appLocalizations.logicAnalyzer.toLowerCase();
+    final instrument = allowedInstruments.firstWhere(
+        (inst) => inst.toLowerCase() == logicAnalyzer,
+        orElse: () => '');
+    if (instrument.isEmpty) {
+      logger.w('Validation Failed: VCD files open in the Logic Analyzer.');
+      return (<List<dynamic>>[], 'vcd', fileName);
+    }
+    try {
+      final capture = parseVcd(await file.readAsString());
+      final rows =
+          LogicAnalyzerStateProvider.logRowsFromVcd(vcdToChannels(capture));
+      writeMetaData(instrument, rows,
+          recordingDuration: Duration(microseconds: capture.endUs.round()));
+      return (rows, instrument, fileName);
+    } on VcdFormatException catch (e) {
+      logger.w('VCD import failed: $e');
+      return (<List<dynamic>>[], instrument, fileName);
+    }
   }
 
   bool _isValidFormat(List<List<dynamic>> data, String detectedInstrument) {

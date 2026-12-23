@@ -9,6 +9,7 @@ import 'package:pslab/communication/digitalChannel/digital_channel.dart';
 import 'package:pslab/communication/science_lab.dart';
 import 'package:pslab/l10n/app_localizations.dart';
 import 'package:pslab/others/logger_service.dart';
+import 'package:pslab/others/vcd_reader.dart';
 import 'package:pslab/others/vcd_writer.dart';
 import 'package:pslab/providers/locator.dart';
 import 'package:pslab/providers/logic_analyzer_config_provider.dart';
@@ -1013,6 +1014,58 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
     }
   }
 
+  /// Columns of a saved Logic Analyzer log.
+  static const logHeader = [
+    'Timestamp',
+    'DateTime',
+    'Readings',
+    'maxY',
+    'minY',
+    'Channels',
+    'Edges',
+    'Latitude',
+    'Longitude'
+  ];
+
+  /// The rows [logData] would write for the channels of an imported VCD
+  /// file, so the file plays back like a saved capture. Channels are named
+  /// LA1 to LA4 in order and shown as Every Edge.
+  static List<List<dynamic>> logRowsFromVcd(VcdChannels channels) {
+    final appLocalizations = getIt.get<AppLocalizations>();
+    final names = [
+      appLocalizations.channelLA1,
+      appLocalizations.channelLA2,
+      appLocalizations.channelLA3,
+      appLocalizations.channelLA4,
+    ];
+    const axisLimits = [
+      (singleChannelAxisMax, singleChannelAxisMin),
+      (twoChannelAxisMax, twoChannelAxisMin),
+      (threeChannelAxisMax, threeChannelAxisMin),
+      (fourChannelAxisMax, fourChannelAxisMin),
+    ];
+    final count = channels.points.length.clamp(1, names.length);
+    final now = DateTime.now();
+    return [
+      [...logHeader],
+      [
+        now.millisecondsSinceEpoch.toString(),
+        DateFormat('yyyy-MM-dd HH:mm:ss.SSS').format(now),
+        [
+          for (final points in channels.points.take(count))
+            [for (final (x, y) in points) FlSpot(x, y)]
+        ],
+        axisLimits[count - 1].$1,
+        axisLimits[count - 1].$2,
+        names.sublist(0, count),
+        List.filled(
+            count, appLocalizations.analysisOptionEveryEdge.toUpperCase()),
+        0,
+        0
+      ],
+    ];
+  }
+
   Future<bool> logData() async {
     if (!_scienceLab.isConnected()) {
       return false;
@@ -1021,17 +1074,7 @@ class LogicAnalyzerStateProvider extends ChangeNotifier {
       await _getCurrentLocation();
     }
     _recordedData = [
-      [
-        'Timestamp',
-        'DateTime',
-        'Readings',
-        'maxY',
-        'minY',
-        'Channels',
-        'Edges',
-        'Latitude',
-        'Longitude'
-      ]
+      [...logHeader]
     ];
     final now = DateTime.now();
     final dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss.SSS');
